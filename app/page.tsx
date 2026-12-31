@@ -19,7 +19,7 @@ export default function Home() {
       </div>
 
       <footer className="absolute bottom-8 text-[10px] tracking-[0.2em] text-white/25">
-        © {new Date().getFullYear()} SKS GROUPS
+        © 2026 SKS GROUPS
       </footer>
     </main>
   );
