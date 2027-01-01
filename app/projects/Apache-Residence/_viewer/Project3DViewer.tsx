@@ -75,6 +75,8 @@ function toVector3(value: [number, number, number]) {
 
 function computeAdaptiveFov(aspect: number) {
   if (!Number.isFinite(aspect) || aspect <= 0) return BASE_FOV;
+    if (aspect < 1) return BASE_FOV;
+
 
   const baseV = THREE.MathUtils.degToRad(BASE_FOV);
   const refH = 2 * Math.atan(Math.tan(baseV / 2) * REFERENCE_ASPECT);
@@ -833,7 +835,7 @@ export default function Project3DViewer({ project }: Props) {
       alpha: true,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
@@ -1066,10 +1068,7 @@ export default function Project3DViewer({ project }: Props) {
           element.style.pointerEvents = "auto";
 
           let scale = 1;
-          if (inOverview) {
-            const distance = hotspotWorldPos.current.distanceTo(camera.position);
-            scale = THREE.MathUtils.clamp(HOTSPOT_OVERVIEW_REF_DISTANCE / distance, 0.3, 1);
-          }
+          
 
           element.style.transform =
             `translate3d(-50%, -50%, 0) translate3d(${x}px, ${y}px, 0) scale(${scale.toFixed(3)})`;

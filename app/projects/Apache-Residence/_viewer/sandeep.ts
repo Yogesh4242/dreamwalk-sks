@@ -110,7 +110,7 @@ export const sandeepProject: Project3DConfig = {
     // ==========================================
     "ground-floor-hall": {
       label: "Ground Floor Hall",
-      model: "/models/new/GF-Hall-compressed.glb",
+      model: "/models/new/GF-Hall-compressed-claude.glb",
       cameras: {
         starting: {
           position: [-1.56, 0.59, -0.09],

@@ -9,7 +9,7 @@ import * as THREE from "three";
 
 // ─── Shared coordinate system ────────────────────────────────────────────────
 // This MUST match the normalization code in the main viewer page exactly.
-const MODEL_WORLD_SIZE = 12;
+const MODEL_WORLD_SIZE = 40;
 
 function normalizeModelToViewerSpace(model: THREE.Object3D) {
   // Always measure the original model, not a previously transformed version.

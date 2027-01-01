@@ -15,8 +15,10 @@ const TARGET = new THREE.Vector3(0, 2, 0);
 
 const VIEWS = {
   front: {
-    position: new THREE.Vector3(5.86, 10.44, 8.24),
-    target: new THREE.Vector3(2.20, 6.03, 10.98)
+   
+
+  position: new THREE.Vector3(4.76, 24.83, -19.08),
+  target: new THREE.Vector3(-4.81, 14.70, -1.31),
   },
   back: {
     position: new THREE.Vector3(3.56, 6.58, -2.84),
@@ -112,6 +114,10 @@ export default function Project1() {
   const destTarget = useRef(new THREE.Vector3());
 
   const viewRef = useRef<ViewKey>("back");
+  const lookBaseQuaternion = useRef(new THREE.Quaternion());
+  const lookYaw = useRef(0);
+  const lookPitch = useRef(0);
+  const lookPointer = useRef<{ id: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
     viewRef.current = view;
@@ -141,6 +147,7 @@ export default function Project1() {
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
     renderer.domElement.style.display = "block";
+    renderer.domElement.style.touchAction = "none";
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // Calibrator uses 0.9. This slightly higher value keeps the main page bright.
@@ -326,6 +333,10 @@ export default function Project1() {
     controls.update();
     controlsRef.current = controls;
     prevView.current = "back";
+    controls.enabled = false;
+    lookBaseQuaternion.current.copy(camera.quaternion);
+    lookYaw.current = 0;
+    lookPitch.current = 0;
 
     // Lighting is deliberately close to the calibration page:
     // ambient + directional key + hemisphere + low-strength environment.
@@ -422,11 +433,26 @@ export default function Project1() {
           controls.target.copy(destTarget.current);
           camera.lookAt(destTarget.current);
           animating.current = false;
-          controls.enabled = true;
-          controls.update();
+
+          if (currentView === "overview") {
+            controls.enabled = true;
+            controls.update();
+          } else {
+            // Seating Area and Pergola are fixed camera stations:
+            // rotate the view direction without orbiting or translating the camera.
+            controls.enabled = false;
+            lookBaseQuaternion.current.copy(destQuat.current);
+            lookYaw.current = 0;
+            lookPitch.current = 0;
+            const lookDirection = new THREE.Vector3(0, 0, -1)
+              .applyQuaternion(camera.quaternion);
+            controls.target.copy(camera.position).add(
+              lookDirection.multiplyScalar(5)
+            );
+          }
         }
-      } else {
-        // OrbitControls.update() returns true while damping is still moving.
+      } else if (currentView === "overview") {
+        // Overview retains normal orbit, pan and zoom controls.
         const controlsChanged = controls.update();
         if (controlsChanged) scheduleRender();
       }
@@ -440,6 +466,61 @@ export default function Project1() {
     const invalidate = () => scheduleRender();
     invalidateRef.current = invalidate;
     controls.addEventListener("change", invalidate);
+
+    // Fixed-position look controls for Seating Area and Pergola View.
+    // Pointer drag / touch swipe changes camera orientation only.
+    const canvas = renderer.domElement;
+    const handleLookPointerDown = (event: PointerEvent) => {
+      if (viewRef.current === "overview" || animating.current) return;
+      lookPointer.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+      canvas.setPointerCapture(event.pointerId);
+    };
+
+    const handleLookPointerMove = (event: PointerEvent) => {
+      const pointer = lookPointer.current;
+      if (!pointer || pointer.id !== event.pointerId || animating.current) return;
+
+      const dx = event.clientX - pointer.x;
+      const dy = event.clientY - pointer.y;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+
+      lookYaw.current -= dx * 0.004;
+      lookPitch.current = THREE.MathUtils.clamp(
+        lookPitch.current - dy * 0.004,
+        -0.65,
+        0.65
+      );
+
+      const dragRotation = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(lookPitch.current, lookYaw.current, 0, "YXZ")
+      );
+      camera.quaternion.copy(lookBaseQuaternion.current).multiply(dragRotation);
+
+      // Keep OrbitControls' target aligned with the new gaze direction.
+      // Its update loop remains disabled in these two fixed-camera views.
+      const lookDirection = new THREE.Vector3(0, 0, -1)
+        .applyQuaternion(camera.quaternion);
+      controls.target.copy(camera.position).add(lookDirection.multiplyScalar(5));
+      scheduleRender();
+    };
+
+    const handleLookPointerUp = (event: PointerEvent) => {
+      if (lookPointer.current?.id !== event.pointerId) return;
+      lookPointer.current = null;
+      if (canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+
+    canvas.addEventListener("pointerdown", handleLookPointerDown);
+    canvas.addEventListener("pointermove", handleLookPointerMove);
+    canvas.addEventListener("pointerup", handleLookPointerUp);
+    canvas.addEventListener("pointercancel", handleLookPointerUp);
 
     loader.load(
       "/models/newer-models/terrace-garden.glb",
@@ -547,6 +628,10 @@ export default function Project1() {
       );
 
       controls.removeEventListener("change", invalidate);
+      canvas.removeEventListener("pointerdown", handleLookPointerDown);
+      canvas.removeEventListener("pointermove", handleLookPointerMove);
+      canvas.removeEventListener("pointerup", handleLookPointerUp);
+      canvas.removeEventListener("pointercancel", handleLookPointerUp);
       controls.dispose();
       draco.dispose();
 
@@ -824,88 +909,61 @@ export default function Project1() {
         .info-card p:last-child { margin-bottom: 0; }
 
         .view-panel {
-          position: relative;
+          position: fixed;
+          left: 50%;
+          bottom: max(28px, env(safe-area-inset-bottom));
+          transform: translateX(-50%);
           display: flex;
-          flex-direction: column;
           align-items: center;
-          gap: 12px;
-          margin-left: auto;
-          margin-right: 60px;
-          padding: 16px 12px;
-          border-radius: 26px;
-          background: rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(18px);
-          -webkit-backdrop-filter: blur(18px);
-          border: 1px solid rgba(255, 255, 255, 0.25);
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
+          justify-content: center;
+          padding: 9px;
+          border-radius: 100px;
+          background: rgba(255, 255, 255, 0.78);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
+          border: 1px solid rgba(255, 255, 255, 0.55);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
           z-index: 30;
+          max-width: calc(100vw - 32px);
         }
-
-        .view-panel-title {
-          color: #222;
-          font-size: 0.68rem;
-          font-weight: 800;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          text-shadow: 0 1px 6px rgba(255, 255, 255, 0.6);
-        }
-
+        .view-panel-title { display: none; }
         .view-panel-list {
           display: flex;
-          flex-direction: column;
+          flex-direction: row;
           align-items: center;
-          gap: 14px;
+          justify-content: center;
+          gap: 8px;
         }
-
         .view-circle-btn {
           position: relative;
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 56px;
-          height: 56px;
-          border-radius: 50%;
-          border: 1.5px solid rgba(255, 255, 255, 0.6);
-          background: rgba(255, 255, 255, 0.85);
+          min-height: 46px;
+          min-width: 46px;
+          padding: 0 16px;
+          gap: 8px;
+          border-radius: 100px;
+          border: 1px solid rgba(255, 255, 255, 0.65);
+          background: rgba(255, 255, 255, 0.9);
           color: #222;
           cursor: pointer;
-          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
           transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+          font: inherit;
+          font-size: 0.82rem;
+          font-weight: 700;
+          white-space: nowrap;
         }
-        .view-circle-btn svg { width: 22px; height: 22px; }
+        .view-circle-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
         .view-circle-btn:hover,
-        .view-circle-btn:focus-visible {
-          background: #111;
-          color: #fff;
-          border-color: #111;
-          transform: scale(1.08);
-        }
+        .view-circle-btn:focus-visible,
         .view-circle-btn.selected {
           background: #111;
           color: #fff;
           border-color: #111;
         }
-
-        .view-circle-label {
-          position: absolute;
-          right: calc(100% + 14px);
-          top: 50%;
-          transform: translateY(-50%);
-          white-space: nowrap;
-          background: rgba(17, 17, 17, 0.9);
-          color: #fff;
-          font-size: 0.75rem;
-          font-weight: 700;
-          padding: 7px 14px;
-          border-radius: 100px;
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.2s ease;
-        }
-        .view-circle-btn:hover .view-circle-label,
-        .view-circle-btn:focus-visible .view-circle-label {
-          opacity: 1;
-        }
+        .view-circle-label { display: inline; }
 
         .mobile-info-btn {
           display: flex;
@@ -947,13 +1005,18 @@ export default function Project1() {
           display: block;
           position: fixed;
           inset: 0;
-          background: rgba(0,0,0,0.18);
-          z-index: 34;
+          background: rgba(0,0,0,0.22);
+          z-index: 90;
           opacity: 0;
+          visibility: hidden;
           pointer-events: none;
-          transition: opacity 0.4s ease;
+          transition: opacity 0.3s ease, visibility 0.3s ease;
         }
-        .mobile-overlay.open { opacity: 1; pointer-events: auto; }
+        .mobile-overlay.open {
+          opacity: 1;
+          visibility: visible;
+          pointer-events: auto;
+        }
 
         @media (max-width: 1024px) {
           .ui-layer { padding: 112px 0 120px 0; }
@@ -970,39 +1033,53 @@ export default function Project1() {
           .header-area { position: relative; gap: 12px; }
 
           .view-panel {
-            position: absolute;
-            top: 0; right: 0;
-            margin-left: 0; margin-right: 0;
-            padding: 12px 8px;
-            gap: 8px;
+            bottom: max(14px, env(safe-area-inset-bottom));
+            padding: 7px;
+            max-width: calc(100vw - 20px);
           }
-          .view-panel-title { font-size: 0.58rem; }
-          .view-panel-list { gap: 10px; }
-          .view-circle-btn { width: 44px; height: 44px; }
-          .view-circle-btn svg { width: 18px; height: 18px; }
+          .view-panel-list { gap: 5px; }
+          .view-circle-btn {
+            min-height: 42px;
+            min-width: 42px;
+            padding: 0 12px;
+            gap: 6px;
+            font-size: 0.76rem;
+          }
+          .view-circle-btn svg { width: 16px; height: 16px; }
 
           .mobile-info-btn {
-            position: absolute;
-            top: 54px; right: 0;
+            position: static;
+            margin-top: 16px;
             padding: 10px 18px;
             font-size: 0.85rem;
           }
 
           .info-card {
             position: fixed;
-            bottom: 0; left: 0; right: 0;
-            max-width: 100%;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 100;
+            width: 100%;
+            max-width: none;
+            max-height: 82dvh;
             margin: 0;
-            border-radius: 32px 32px 0 0;
-            padding: 32px 24px max(32px, env(safe-area-inset-bottom));
-            z-index: 50;
-            background: rgba(255, 255, 255, 0.98);
-            transform: translateY(100%);
-            transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
-            max-height: 85vh;
             overflow-y: auto;
+            border-radius: 28px 28px 0 0;
+            padding: 28px 22px max(28px, env(safe-area-inset-bottom));
+            background: rgba(255, 255, 255, 0.98);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s ease, visibility 0.3s ease;
           }
-          .info-card.open { transform: translateY(0); }
+          .info-card.open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: translateY(0);
+          }
         }
       `}</style>
 
@@ -1039,6 +1116,7 @@ export default function Project1() {
               </div>
 
               <button
+                type="button"
                 className="mobile-info-btn interactive"
                 onClick={() => setShowInfo(true)}
               >

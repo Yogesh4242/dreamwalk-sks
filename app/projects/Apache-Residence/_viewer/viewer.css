@@ -1056,22 +1056,6 @@ body {
 /* ==========================================================================
    MOBILE-ONLY CANVAS ZOOM (visual, CSS-only)
    ========================================================================== */
-@media (max-aspect-ratio: 1/1) and (hover: none) and (pointer: coarse) {
-  .canvas-container {
-    overflow: hidden;
-  }
-  .canvas-container > canvas {
-    transform: scale(1.9);
-    transform-origin: center center;
-  }
-}
-
-@media (max-aspect-ratio: 1/1) and (hover: none) and (pointer: coarse) and (max-width: 480px) {
-  .canvas-container > canvas {
-    transform: scale(2.2);
-    transform-origin: center center;
-  }
-}
 
 
 

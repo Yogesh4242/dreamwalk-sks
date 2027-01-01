@@ -569,88 +569,61 @@ export default function Project2() {
         }
         .info-card p:last-child { margin-bottom: 0; }
 
-        .view-panel {
-          position: relative;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 12px;
-          margin-left: auto;
-          margin-right: 60px;
-          padding: 16px 12px;
-          border-radius: 26px;
-          background: rgba(255, 255, 255, 0.08);
-          backdrop-filter: blur(18px);
-          -webkit-backdrop-filter: blur(18px);
-          border: 1px solid rgba(255, 255, 255, 0.25);
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
-          z-index: 30;
-        }
-
-        .view-panel-title {
-          color: #222;
-          font-size: 0.68rem;
-          font-weight: 800;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-          text-shadow: 0 1px 6px rgba(255, 255, 255, 0.6);
-        }
-
-        .view-panel-list {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 14px;
-        }
-
-        .view-circle-btn {
-          position: relative;
+        /* Three-view navigation — centred at the bottom on every screen size */
+        .view-nav {
+          position: absolute;
+          left: 50%;
+          bottom: max(28px, env(safe-area-inset-bottom));
+          transform: translateX(-50%);
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 56px;
-          height: 56px;
-          border-radius: 50%;
-          border: 1.5px solid rgba(255, 255, 255, 0.6);
-          background: rgba(255, 255, 255, 0.85);
-          color: #222;
-          cursor: pointer;
-          box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-          transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
-        }
-        .view-circle-btn svg { width: 22px; height: 22px; }
-        .view-circle-btn:hover,
-        .view-circle-btn:focus-visible {
-          background: #111;
-          color: #fff;
-          border-color: #111;
-          transform: scale(1.08);
-        }
-        .view-circle-btn.selected {
-          background: #111;
-          color: #fff;
-          border-color: #111;
+          gap: 8px;
+          width: max-content;
+          max-width: calc(100% - 32px);
+          padding: 9px;
+          border-radius: 999px;
+          background: rgba(245, 247, 248, 0.78);
+          border: 1px solid rgba(255, 255, 255, 0.62);
+          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.13);
+          backdrop-filter: blur(22px);
+          -webkit-backdrop-filter: blur(22px);
+          z-index: 30;
         }
 
-        .view-circle-label {
-          position: absolute;
-          right: calc(100% + 14px);
-          top: 50%;
-          transform: translateY(-50%);
-          white-space: nowrap;
-          background: rgba(17, 17, 17, 0.9);
-          color: #fff;
-          font-size: 0.75rem;
+        .view-nav-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          min-height: 46px;
+          padding: 0 19px;
+          border: 1px solid transparent;
+          border-radius: 999px;
+          background: transparent;
+          color: #242424;
+          font: inherit;
+          font-size: 0.88rem;
           font-weight: 700;
-          padding: 7px 14px;
-          border-radius: 100px;
-          opacity: 0;
-          pointer-events: none;
-          transition: opacity 0.2s ease;
+          white-space: nowrap;
+          cursor: pointer;
+          transition: background 0.22s ease, color 0.22s ease, transform 0.22s ease;
         }
-        .view-circle-btn:hover .view-circle-label,
-        .view-circle-btn:focus-visible .view-circle-label {
-          opacity: 1;
+        .view-nav-btn:hover { background: rgba(255, 255, 255, 0.78); }
+        .view-nav-btn:focus-visible {
+          outline: 2px solid #111;
+          outline-offset: 3px;
+        }
+        .view-nav-btn.selected {
+          color: #fff;
+          background: #111;
+          box-shadow: 0 5px 14px rgba(0, 0, 0, 0.18);
+        }
+        .view-nav-btn:disabled { cursor: wait; opacity: 0.65; }
+        .view-nav-btn svg {
+          width: 18px;
+          height: 18px;
+          flex: 0 0 auto;
         }
 
         .mobile-info-btn {
@@ -661,7 +634,7 @@ export default function Project2() {
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
           border: 1px solid rgba(255, 255, 255, 0.5);
-          padding: 12px 20px;
+          padding: 11px 18px;
           border-radius: 100px;
           font-family: inherit;
           font-weight: 700;
@@ -702,53 +675,102 @@ export default function Project2() {
         .mobile-overlay.open { opacity: 1; pointer-events: auto; }
 
         @media (max-width: 1024px) {
-          .ui-layer { padding: 112px 0 120px 0; }
-          .header-left { margin-left: 30px; }
-          .view-panel { margin-right: 30px; }
-          .project-title { font-size: 2.2rem; }
+          .ui-layer {
+            padding: clamp(82px, 10vh, 112px) 0 112px;
+          }
+          .header-left { margin-left: clamp(24px, 4vw, 40px); }
+          .project-title { font-size: clamp(2rem, 4vw, 2.35rem); }
+          .project-subtitle { max-width: min(60vw, 520px); }
+          .info-card { max-width: min(440px, calc(100vw - 48px)); }
         }
 
         @media (max-width: 768px) {
-          .ui-layer { padding: 96px 0 20px 0; justify-content: space-between; }
-          .header-left { margin-left: 20px; }
-          .project-title { font-size: 1.8rem; }
-          .project-subtitle { font-size: 0.9rem; }
-          .header-area { position: relative; gap: 12px; }
-
-          .view-panel {
-            position: absolute;
-            top: 0; right: 0;
-            margin-left: 0; margin-right: 0;
-            padding: 12px 8px;
-            gap: 8px;
+          .ui-layer {
+            padding: max(76px, env(safe-area-inset-top)) 0 104px;
+            justify-content: flex-start;
           }
-          .view-panel-title { font-size: 0.58rem; }
-          .view-panel-list { gap: 10px; }
-          .view-circle-btn { width: 44px; height: 44px; }
-          .view-circle-btn svg { width: 18px; height: 18px; }
-
+          .header-area {
+            display: block;
+            width: 100%;
+          }
+          .header-left {
+            margin-left: 20px;
+            margin-right: 20px;
+            max-width: calc(100% - 40px);
+          }
+          .back-link {
+            margin-bottom: 10px;
+            font-size: 0.78rem;
+          }
+          .project-title {
+            font-size: clamp(1.85rem, 7vw, 2.35rem);
+            letter-spacing: -0.8px;
+            line-height: 1.08;
+          }
+          .project-subtitle {
+            max-width: 100%;
+            font-size: clamp(0.82rem, 3.5vw, 0.95rem);
+            line-height: 1.4;
+          }
           .mobile-info-btn {
-            position: absolute;
-            top: 54px; right: 0;
-            padding: 10px 18px;
-            font-size: 0.85rem;
+            position: static;
+            align-self: flex-start;
+            width: fit-content;
+            margin-top: 15px;
+            padding: 10px 17px;
+            font-size: 0.82rem;
           }
-
           .info-card {
             position: fixed;
-            bottom: 0; left: 0; right: 0;
+            bottom: 0;
+            left: 0;
+            right: 0;
             max-width: 100%;
             margin: 0;
-            border-radius: 32px 32px 0 0;
-            padding: 32px 24px max(32px, env(safe-area-inset-bottom));
+            border-radius: 28px 28px 0 0;
+            padding: 28px 22px max(28px, env(safe-area-inset-bottom));
             z-index: 50;
             background: rgba(255, 255, 255, 0.98);
             transform: translateY(100%);
             transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
-            max-height: 85vh;
+            max-height: 82dvh;
             overflow-y: auto;
           }
           .info-card.open { transform: translateY(0); }
+          .view-nav {
+            bottom: max(16px, env(safe-area-inset-bottom));
+            gap: 3px;
+            width: max-content;
+            max-width: calc(100% - 24px);
+            padding: 6px;
+          }
+          .view-nav-btn {
+            min-height: 43px;
+            gap: 6px;
+            padding: 0 clamp(10px, 3vw, 15px);
+            font-size: clamp(0.72rem, 2.8vw, 0.82rem);
+          }
+          .view-nav-btn svg {
+            width: 16px;
+            height: 16px;
+          }
+        }
+
+        @media (max-width: 380px) {
+          .header-left { margin-left: 16px; margin-right: 16px; }
+          .view-nav { max-width: calc(100% - 16px); gap: 1px; padding: 5px; }
+          .view-nav-btn { padding: 0 9px; font-size: 0.7rem; }
+          .view-nav-btn svg { width: 14px; height: 14px; }
+        }
+
+        @media (max-height: 520px) and (orientation: landscape) {
+          .ui-layer { padding-top: 54px; padding-bottom: 76px; }
+          .back-link { margin-bottom: 6px; }
+          .project-title { font-size: 1.65rem; }
+          .project-subtitle { font-size: 0.8rem; }
+          .mobile-info-btn { margin-top: 8px; padding: 8px 14px; }
+          .view-nav { bottom: max(8px, env(safe-area-inset-bottom)); }
+          .view-nav-btn { min-height: 38px; }
         }
       `}</style>
 
@@ -776,7 +798,7 @@ export default function Project2() {
         <div className={`ui-layer ${!isLoading ? "visible" : ""}`}>
           <div className="header-area">
             <div className="header-left interactive">
-              <Link href="https://www.sksgroups.net/projects"className="back-link">
+              <Link href="https://www.sksgroups.net/projects" className="back-link">
                 <span>←</span> Back
               </Link>
               <h1 className="project-title">NOVA Villa</h1>
@@ -785,85 +807,58 @@ export default function Project2() {
               </div>
 
               <button
+                type="button"
                 className="mobile-info-btn interactive"
                 onClick={() => setShowInfo(true)}
               >
                 View Details
               </button>
 
-              <div
-                className={`mobile-overlay interactive ${showInfo ? "open" : ""}`}
-                onClick={() => setShowInfo(false)}
-              />
+             <div
+  className={`mobile-overlay ${showInfo ? "open" : ""}`}
+  onClick={() => setShowInfo(false)}
+/>
 
-              <div className={`info-card interactive ${showInfo ? "open" : ""}`}>
-                <div className="mobile-card-header">
-                  <h2>Overview</h2>
-                  <button
-                    className="close-btn interactive"
-                    onClick={() => setShowInfo(false)}
-                  >
-                    ✕
-                  </button>
-                </div>
-                <p>
-                  A thoughtfully planned villa on a challenging site, balancing
-                  spatial efficiency with Vastu-aligned design and a refined
-                  architectural expression.
-                </p>
-                <p>
-                  A well-defined 2-bedroom layout ensures comfort, openness, and
-                  efficient use of space throughout.
-                </p>
-              </div>
+<div className={`info-card ${showInfo ? "open" : ""}`}>
+  <div className="mobile-card-header">
+    <h2>Overview</h2>
+    <button
+      type="button"
+      className="close-btn"
+      onClick={() => setShowInfo(false)}
+      aria-label="Close details"
+    >
+      ✕
+    </button>
+  </div>
+
+  <p>
+    A thoughtfully planned villa on a challenging site, balancing
+    spatial efficiency with Vastu-aligned design and a refined
+    architectural expression.
+  </p>
+
+  <p>
+    A well-defined 2-bedroom layout ensures comfort, openness, and
+    efficient use of space throughout.
+  </p>
+</div>
             </div>
 
-            <div className="view-panel interactive">
-              <div className="view-panel-title">Choose a View</div>
-              <div className="view-panel-list">
-                {VIEW_ORDER.map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`view-circle-btn ${view === mode ? "selected" : ""}`}
-                    onClick={() => setView(mode)}
-                    aria-label={ANGLE_LABELS[mode]}
-                  >
-                    <span className="view-circle-icon">
-                      {mode === "front" && (
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <circle cx="12" cy="12" r="3" fill="currentColor" />
-                          <path d="M12 3v4M12 17v4M3 12h4M17 12h4"
-                            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                        </svg>
-                      )}
-                      {mode === "back" && (
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"
-                            stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                          <path d="M4 8.5 12 13l8-4.5"
-                            stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                          <path d="M12 13v7" stroke="currentColor" strokeWidth="1.8" />
-                        </svg>
-                      )}
-                      {mode === "top" && (
-                        <svg viewBox="0 0 24 24" fill="none">
-                          <rect x="3" y="3" width="7" height="7" rx="1.4"
-                            stroke="currentColor" strokeWidth="1.8" />
-                          <rect x="14" y="3" width="7" height="7" rx="1.4"
-                            stroke="currentColor" strokeWidth="1.8" />
-                          <rect x="3" y="14" width="7" height="7" rx="1.4"
-                            stroke="currentColor" strokeWidth="1.8" />
-                          <rect x="14" y="14" width="7" height="7" rx="1.4"
-                            stroke="currentColor" strokeWidth="1.8" />
-                        </svg>
-                      )}
-                    </span>
-                    <span className="view-circle-label">{ANGLE_LABELS[mode]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <nav className="view-nav interactive" aria-label="Choose camera view">
+              {VIEW_ORDER.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`view-nav-btn ${view === mode ? "selected" : ""}`}
+                  onClick={() => setView(mode)}
+                  aria-label={ANGLE_LABELS[mode]}
+                  aria-pressed={view === mode}
+                >
+                  <span>{ANGLE_LABELS[mode]}</span>
+                </button>
+              ))}
+            </nav>
           </div>
         </div>
       </div>
