@@ -85,9 +85,9 @@ export default function Projects() {
 
 const goToProject = (id: number) => {
   const projectRoutes: Record<number, string> = {
-    1: "https://dreamwalk.sksgroups.net/projects/Apache-Residence",
-    2: "https://dreamwalk.sksgroups.net/projects/NOVA-(Villa)",
-    3: "https://dreamwalk.sksgroups.net/projects/The-Terrace-Garden",
+    1: "/projects/Apache-Residence",
+    2: "/projects/NOVA-(Villa)",
+    3: "/projects/The-Terrace-Garden",
   };
 
   const url = projectRoutes[id];

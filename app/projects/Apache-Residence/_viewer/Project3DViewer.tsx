@@ -21,7 +21,9 @@ type Props = {
   project: Project3DConfig;
 };
 
-const MAX_CACHED_MODELS = 3;
+// Current room + previous room (needed for the crossfade).
+// Raise only if your models are small; each one stays in GPU memory.
+const MAX_CACHED_MODELS = 2;
 
 const BASE_FOV = 75;
 
@@ -67,16 +69,13 @@ const ANGLE_ICONS: Record<AngleMode, ReactElement> = {
   ),
 };
 
-const HOTSPOT_OVERVIEW_REF_DISTANCE = 4;
-
 function toVector3(value: [number, number, number]) {
   return new THREE.Vector3(value[0], value[1], value[2]);
 }
 
 function computeAdaptiveFov(aspect: number) {
   if (!Number.isFinite(aspect) || aspect <= 0) return BASE_FOV;
-    if (aspect < 1) return BASE_FOV;
-
+  if (aspect < 1) return BASE_FOV;
 
   const baseV = THREE.MathUtils.degToRad(BASE_FOV);
   const refH = 2 * Math.atan(Math.tan(baseV / 2) * REFERENCE_ASPECT);
@@ -95,14 +94,6 @@ function pullCameraInForPortrait(
   _target: THREE.Vector3,
 ): THREE.Vector3 {
   return position.clone();
-}
-
-function scheduleIdle(fn: () => void) {
-  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-    (window as any).requestIdleCallback(fn, { timeout: 1500 });
-  } else {
-    globalThis.setTimeout(fn, 300);
-  }
 }
 
 let viewerSessionId = 0;
@@ -334,13 +325,11 @@ export default function Project3DViewer({ project }: Props) {
   const isTransitioningRef = useRef(false);
   const currentViewRef = useRef(initialView);
   const currentAngleRef = useRef<AngleMode>("starting");
-  const viewerActiveRef = useRef(true);
   const mountGenRef = useRef(0);
 
   const loadedModels = useRef<Partial<Record<string, THREE.Object3D>>>({});
   const loadingModels = useRef<Partial<Record<string, Promise<THREE.Object3D>>>>({});
   const lruOrder = useRef<string[]>([]);
-  const preloadCancelled = useRef(false);
   const currentFadePromise = useRef<(() => void) | null>(null);
 
   const anchorLookRef = useRef<
@@ -570,7 +559,7 @@ export default function Project3DViewer({ project }: Props) {
       const pending = loadingModels.current[viewKey];
       if (pending) return pending;
 
-      const loadPromise = new Promise<THREE.Object3D>((resolve, reject) => {
+      const loadPromise: Promise<THREE.Object3D> = new Promise<THREE.Object3D>((resolve, reject) => {
         loader.load(
           room.model!,
           (result) => {
@@ -625,7 +614,10 @@ export default function Project3DViewer({ project }: Props) {
           reject,
         );
       }).finally(() => {
-        delete loadingModels.current[viewKey];
+        // Don't remove a newer request made after a remount
+        if (loadingModels.current[viewKey] === loadPromise) {
+          delete loadingModels.current[viewKey];
+        }
       });
 
       loadingModels.current[viewKey] = loadPromise;
@@ -634,21 +626,19 @@ export default function Project3DViewer({ project }: Props) {
     [project.rooms, touchLru],
   );
 
-  const evictOverflowModels = useCallback(() => {
-    while (lruOrder.current.length > MAX_CACHED_MODELS) {
-      const evictKey = lruOrder.current.shift();
-      if (!evictKey || evictKey === currentViewRef.current) continue;
+  // Frees least recently used models until at most `limit` remain
+  const trimModelCache = useCallback((limit: number, keepKey: string) => {
+    for (const key of [...lruOrder.current]) {
+      if (Object.keys(loadedModels.current).length <= limit) break;
+      if (key === keepKey || key === currentViewRef.current) continue;
 
-      const evictModel = loadedModels.current[evictKey];
-      if (!evictModel) continue;
+      const model = loadedModels.current[key];
+      lruOrder.current = lruOrder.current.filter((item) => item !== key);
+      if (!model) continue;
 
-      delete loadedModels.current[evictKey];
-
-      scheduleIdle(() => {
-        sceneRef.current?.remove(evictModel);
-        disposeModel(evictModel);
-        rendererRef.current?.info.reset();
-      });
+      delete loadedModels.current[key];
+      sceneRef.current?.remove(model);
+      disposeModel(model);
     }
   }, []);
 
@@ -704,6 +694,7 @@ export default function Project3DViewer({ project }: Props) {
       const camera = cameraRef.current;
       if (!scene || !controls || !camera) return;
 
+      setError(null);
       setTransitioning(true);
       hotspotUpdateRef.current();
 
@@ -726,11 +717,13 @@ export default function Project3DViewer({ project }: Props) {
       let nextModel = loadedModels.current[newView];
       if (!nextModel) {
         setIsLoading(true);
+        // Free GPU memory BEFORE loading, so the peak stays low
+        trimModelCache(MAX_CACHED_MODELS - 1, prevViewKey);
         try {
           nextModel = await loadModelOnDemand(newView);
         } catch (err) {
           console.error(err);
-          setError(`Failed to load model for ${nextRoom.label}`);
+          setError(`Failed to load model for ${nextRoom.label} (${nextRoom.model})`);
           setIsLoading(false);
           setTransitioning(false);
           return;
@@ -789,16 +782,16 @@ export default function Project3DViewer({ project }: Props) {
       setView(newView);
       setAngleMode(nextMode);
       setTransitioning(false);
-      evictOverflowModels();
+      trimModelCache(MAX_CACHED_MODELS, newView);
       hotspotUpdateRef.current();
     },
     [
-      evictOverflowModels,
       fadeTransition,
       loadModelOnDemand,
       project.rooms,
       setTransitioning,
       touchLru,
+      trimModelCache,
     ],
   );
 
@@ -806,8 +799,6 @@ export default function Project3DViewer({ project }: Props) {
     if (!mountRef.current) return;
 
     const mySession = ++viewerSessionId;
-    viewerActiveRef.current = true;
-    preloadCancelled.current = false;
     mountGenRef.current += 1;
     const myGeneration = mountGenRef.current;
 
@@ -830,11 +821,20 @@ export default function Project3DViewer({ project }: Props) {
         zoom: { enableZoom: true, minDistance: 0.1, maxDistance: 100 },
       };
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance",
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
+    } catch (err) {
+      console.error("WebGL initialization failed:", err);
+      setError("3D view could not start. Close this tab and open the page again.");
+      setIsLoading(false);
+      return;
+    }
+    setError(null);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1046,7 +1046,6 @@ export default function Project3DViewer({ project }: Props) {
       if (hotspotRefs.current.length === 0) return;
 
       const { width: vw, height: vh } = viewportSizeRef.current;
-      const inOverview = readAngleMode(currentAngleRef) === "overview";
 
       currentHotspots.forEach((hotspot, index) => {
         const element = hotspotRefs.current[index];
@@ -1066,12 +1065,8 @@ export default function Project3DViewer({ project }: Props) {
         } else {
           element.style.opacity = "1";
           element.style.pointerEvents = "auto";
-
-          let scale = 1;
-          
-
           element.style.transform =
-            `translate3d(-50%, -50%, 0) translate3d(${x}px, ${y}px, 0) scale(${scale.toFixed(3)})`;
+            `translate3d(-50%, -50%, 0) translate3d(${x}px, ${y}px, 0)`;
         }
       });
     };
@@ -1107,7 +1102,7 @@ export default function Project3DViewer({ project }: Props) {
           .catch((err) => {
             if (mySession !== viewerSessionId || myGeneration !== mountGenRef.current) return;
             console.error(err);
-            setError("Failed to load initial model");
+            setError(`Failed to load initial model (${startRoom.model})`);
             setIsLoading(false);
           });
       } else {
@@ -1132,13 +1127,30 @@ export default function Project3DViewer({ project }: Props) {
     };
     animate();
 
-    return () => {
-      viewerActiveRef.current = false;
-      preloadCancelled.current = true;
+    // Pause on context loss, resume if the browser restores it
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      cancelAnimationFrame(frameRef.current);
+      console.warn("WebGL context lost, render loop paused.");
+      setError("The 3D view stopped. If it does not come back, close this tab and open the page again.");
+    };
+    const onContextRestored = () => {
+      setError(null);
+      renderer.shadowMap.needsUpdate = true;
+      cancelAnimationFrame(frameRef.current);
+      animate();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
 
+    return () => {
       if (fadeFrameRef.current) cancelAnimationFrame(fadeFrameRef.current);
       cancelAnimationFrame(frameRef.current);
       window.removeEventListener("resize", onResize);
+
+      // Remove these before forceContextLoss() so unmounting shows no error
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
 
       canvas.removeEventListener("pointerdown", onPointerDown, { capture: true });
       canvas.removeEventListener("pointermove", onPointerMove, { capture: true });
@@ -1156,6 +1168,7 @@ export default function Project3DViewer({ project }: Props) {
 
       controls.dispose();
       draco.dispose();
+      key.shadow.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
 
@@ -1268,7 +1281,7 @@ export default function Project3DViewer({ project }: Props) {
 
           {/* Camera angle panel (hidden while on 2D floor plan) */}
           {!activeRoom.isFloorPlan && (
-            <div 
+            <div
               className="angle-nav-container interactive"
               onMouseEnter={() => setIsHoveringAngleNav(true)}
               onMouseLeave={() => setIsHoveringAngleNav(false)}
@@ -1288,7 +1301,7 @@ export default function Project3DViewer({ project }: Props) {
                   >
                     <span className="angle-icon">{ANGLE_ICONS[mode]}</span>
                     <span className="angle-label">{ANGLE_LABELS[mode]}</span>
-                    
+
                     <div className={`angle-prompt-tooltip ${isPrompted ? "visible" : ""}`}>
                       Try out {ANGLE_LABELS[mode]}
                     </div>
