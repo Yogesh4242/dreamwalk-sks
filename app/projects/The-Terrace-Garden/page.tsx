@@ -13,20 +13,25 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 // ─── Camera Views ─────────────────────────────────────────────────────────────
 const TARGET = new THREE.Vector3(0, 2, 0);
 
-const VIEWS = {
-  front: {
-   
+// 180° total horizontal turning range (±90° left and right from the view's target)
+const MAX_LOOK_YAW = Math.PI / 2;
 
-  position: new THREE.Vector3(4.76, 24.83, -19.08),
-  target: new THREE.Vector3(-4.81, 14.70, -1.31),
+const VIEWS = {
+  front: { // Seating
+    position: new THREE.Vector3(-3.0, 23.5, -15.0),
+    target: new THREE.Vector3(2.3, 21.3, -16.0),
   },
-  back: {
-    position: new THREE.Vector3(3.56, 6.58, -2.84),
-    target: new THREE.Vector3(3.50, 6.51, -3.02)
+  back: { // Pergola
+   position: new THREE.Vector3(6.87, 29.39, 4.79),
+  target: new THREE.Vector3(6.47, 29.16, 4.98),
+  },
+  elevation: {
+   position: new THREE.Vector3(-0.39, 24.72, 24.62),
+  target: new THREE.Vector3(-0.55, 21.90, 2.22),
   },
   overview: {
-    position: new THREE.Vector3(0, 28, 6),
-    target: new THREE.Vector3(0, 0, -2)
+    position: new THREE.Vector3(13.11, 31.25, 14.76),
+  target: new THREE.Vector3(-9.14, 13.17, 3.74),
   },
 };
 
@@ -34,6 +39,14 @@ type ViewKey = keyof typeof VIEWS;
 
 // ─── Per-View Orbit Constraints ─────────────────────────────────────────────
 const VIEW_CONSTRAINTS = {
+  elevation: {
+    minDistance: 1.0,
+    maxDistance: 15.0,
+    minAzimuthAngle: -Math.PI / 2,
+    maxAzimuthAngle: Math.PI / 2,
+    minPolarAngle: 0.25,
+    maxPolarAngle: Math.PI / 2.2,
+  },
   front: {
     minDistance: 1.0,
     maxDistance: 15.0,
@@ -79,16 +92,17 @@ function applyLimits(controls: OrbitControls, v: ViewKey) {
 
 // ─── UI-only labels (do not affect 3D) ────────────────────────────────────────
 const ANGLE_LABELS: Record<ViewKey, string> = {
+  elevation: "Elevation",
   front: "Seating Area",
-  back: "Pergola View",
+  back: "Walking Area",
   overview: "Overview",
 };
 
-const VIEW_ORDER: ViewKey[] = ["front", "back", "overview"];
+const VIEW_ORDER: ViewKey[] = ["elevation", "front", "back", "overview"];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function Project1() {
-  const [view, setView] = useState<ViewKey>("back");
+  const [view, setView] = useState<ViewKey>("elevation");
   const [showInfo, setShowInfo] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -113,11 +127,10 @@ export default function Project1() {
   const fromTarget = useRef(new THREE.Vector3());
   const destTarget = useRef(new THREE.Vector3());
 
-  const viewRef = useRef<ViewKey>("back");
+  const viewRef = useRef<ViewKey>("elevation");
   const lookBaseQuaternion = useRef(new THREE.Quaternion());
   const lookYaw = useRef(0);
-  const lookPitch = useRef(0);
-  const lookPointer = useRef<{ id: number; x: number; y: number } | null>(null);
+  const lookPointer = useRef<{ id: number; x: number } | null>(null);
 
   useEffect(() => {
     viewRef.current = view;
@@ -151,8 +164,7 @@ export default function Project1() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     // Calibrator uses 0.9. This slightly higher value keeps the main page bright.
-    renderer.toneMappingExposure = 0.95;
-    renderer.shadowMap.enabled = false;
+renderer.toneMappingExposure = 0.85;   // was 0.95    renderer.shadowMap.enabled = false;
     renderer.sortObjects = true;
 
     container.appendChild(renderer.domElement);
@@ -309,8 +321,8 @@ export default function Project1() {
     scene.add(groundMesh);
 
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 500);
-    camera.position.copy(VIEWS.back.position);
-    camera.lookAt(VIEWS.back.target);
+    camera.position.copy(VIEWS.elevation.position);
+    camera.lookAt(VIEWS.elevation.target);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -319,7 +331,7 @@ export default function Project1() {
     controls.rotateSpeed = 0.55;
     controls.zoomSpeed = 0.8;
     controls.panSpeed = 0.7;
-    controls.target.copy(VIEWS.back.target);
+    controls.target.copy(VIEWS.elevation.target);
     controls.mouseButtons = {
       LEFT: THREE.MOUSE.ROTATE,
       MIDDLE: THREE.MOUSE.PAN,
@@ -329,20 +341,18 @@ export default function Project1() {
       ONE: THREE.TOUCH.ROTATE,
       TWO: THREE.TOUCH.DOLLY_PAN,
     };
-    applyLimits(controls, "back");
-    controls.update();
-    controlsRef.current = controls;
-    prevView.current = "back";
-    controls.enabled = false;
-    lookBaseQuaternion.current.copy(camera.quaternion);
-    lookYaw.current = 0;
-    lookPitch.current = 0;
-
+   controls.enabled = false;
+controlsRef.current = controls;
+prevView.current = "elevation";
+camera.lookAt(VIEWS.elevation.target); // add this line
+lookBaseQuaternion.current.copy(camera.quaternion);
+lookYaw.current = 0;
     // Lighting is deliberately close to the calibration page:
     // ambient + directional key + hemisphere + low-strength environment.
-    scene.add(new THREE.AmbientLight(0xffeedd, 1.0));
+    scene.add(new THREE.AmbientLight(0xffeedd, 0.35));   // was 1.0
 
-    const keyLight = new THREE.DirectionalLight(0xffe0a0, 2.5);
+
+    const keyLight = new THREE.DirectionalLight(0xffe0a0, 2.0);   // was 2.5
     keyLight.position.copy(sun.clone().multiplyScalar(60));
     scene.add(keyLight);
 
@@ -350,11 +360,11 @@ export default function Project1() {
     fillLight.position.set(-12, 14, 10);
     scene.add(fillLight);
 
-    const hemisphereLight = new THREE.HemisphereLight(
-      0x9ec8ff,
-      0x5a8040,
-      0.55
-    );
+   const hemisphereLight = new THREE.HemisphereLight(
+  0x9ec8ff,
+  0x5a8040,
+  0.4            // was 0.55
+);
     scene.add(hemisphereLight);
 
     const draco = new DRACOLoader();
@@ -365,6 +375,11 @@ export default function Project1() {
 
     const loader = new GLTFLoader();
     loader.setDRACOLoader(draco);
+
+    // Reusable math objects for fixed-view horizontal look
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const yawQuat = new THREE.Quaternion();
+    const lookDirection = new THREE.Vector3();
 
     // Render on demand: idle pages stop rendering; controls damping and
     // camera transitions request the next frame only when needed.
@@ -403,8 +418,11 @@ export default function Project1() {
         prevView.current = currentView;
         elapsed.current = 0;
         animating.current = true;
+        lookPointer.current = null;
         controls.enabled = false;
-        applyLimits(controls, currentView);
+        if (currentView === "overview") {
+          applyLimits(controls, currentView);
+        }
       }
 
       if (animating.current) {
@@ -435,20 +453,19 @@ export default function Project1() {
           animating.current = false;
 
           if (currentView === "overview") {
+            applyLimits(controls, "overview");
             controls.enabled = true;
             controls.update();
           } else {
-            // Seating Area and Pergola are fixed camera stations:
-            // rotate the view direction without orbiting or translating the camera.
+            // Elevation, Seating Area, and Pergola are fixed camera stations:
+            // horizontal left/right rotation only within a 180° arc.
             controls.enabled = false;
-            lookBaseQuaternion.current.copy(destQuat.current);
+            lookBaseQuaternion.current.copy(camera.quaternion);
             lookYaw.current = 0;
-            lookPitch.current = 0;
-            const lookDirection = new THREE.Vector3(0, 0, -1)
-              .applyQuaternion(camera.quaternion);
-            controls.target.copy(camera.position).add(
-              lookDirection.multiplyScalar(5)
-            );
+            lookDirection.set(0, 0, -1).applyQuaternion(camera.quaternion);
+            controls.target
+              .copy(camera.position)
+              .add(lookDirection.multiplyScalar(5));
           }
         }
       } else if (currentView === "overview") {
@@ -467,45 +484,53 @@ export default function Project1() {
     invalidateRef.current = invalidate;
     controls.addEventListener("change", invalidate);
 
-    // Fixed-position look controls for Seating Area and Pergola View.
-    // Pointer drag / touch swipe changes camera orientation only.
+    // Fixed-position horizontal-only look controls for all non-overview views
+    // (Elevation, Seating Area, Pergola View): left/right within 180° (±90°).
     const canvas = renderer.domElement;
     const handleLookPointerDown = (event: PointerEvent) => {
-      if (viewRef.current === "overview" || animating.current) return;
+      if (
+        viewRef.current === "overview" ||
+        animating.current ||
+        lookPointer.current
+      ) {
+        return;
+      }
       lookPointer.current = {
         id: event.pointerId,
         x: event.clientX,
-        y: event.clientY,
       };
       canvas.setPointerCapture(event.pointerId);
     };
 
     const handleLookPointerMove = (event: PointerEvent) => {
       const pointer = lookPointer.current;
-      if (!pointer || pointer.id !== event.pointerId || animating.current) return;
+      if (
+        !pointer ||
+        pointer.id !== event.pointerId ||
+        animating.current ||
+        viewRef.current === "overview"
+      ) {
+        return;
+      }
 
       const dx = event.clientX - pointer.x;
-      const dy = event.clientY - pointer.y;
       pointer.x = event.clientX;
-      pointer.y = event.clientY;
 
-      lookYaw.current -= dx * 0.004;
-      lookPitch.current = THREE.MathUtils.clamp(
-        lookPitch.current - dy * 0.004,
-        -0.65,
-        0.65
+      lookYaw.current = THREE.MathUtils.clamp(
+        lookYaw.current - dx * 0.004,
+        -MAX_LOOK_YAW,
+        MAX_LOOK_YAW
       );
 
-      const dragRotation = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(lookPitch.current, lookYaw.current, 0, "YXZ")
-      );
-      camera.quaternion.copy(lookBaseQuaternion.current).multiply(dragRotation);
+      // Pre-multiply around world Y so turning left/right keeps the horizon level.
+      yawQuat.setFromAxisAngle(worldUp, lookYaw.current);
+      camera.quaternion.copy(yawQuat).multiply(lookBaseQuaternion.current);
 
-      // Keep OrbitControls' target aligned with the new gaze direction.
-      // Its update loop remains disabled in these two fixed-camera views.
-      const lookDirection = new THREE.Vector3(0, 0, -1)
-        .applyQuaternion(camera.quaternion);
-      controls.target.copy(camera.position).add(lookDirection.multiplyScalar(5));
+      // Keep OrbitControls' target aligned with the gaze direction for smooth transitions.
+      lookDirection.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      controls.target
+        .copy(camera.position)
+        .add(lookDirection.multiplyScalar(5));
       scheduleRender();
     };
 
@@ -523,7 +548,7 @@ export default function Project1() {
     canvas.addEventListener("pointercancel", handleLookPointerUp);
 
     loader.load(
-      "/models/newer-models/terrace-garden.glb",
+      "/models/newer-models/final-terrace-claude2.glb",
       (gltf) => {
         if (disposed) {
           gltf.scene.traverse((object) => {
@@ -568,18 +593,21 @@ export default function Project1() {
             : [mesh.material];
 
           materials.forEach((material) => {
-            // Preserve the GLTF material's transparency, depthWrite,
-            // polygon offset, side and alpha settings. Do not globally
-            // modify them: the calibration page leaves these settings intact.
-            if (material instanceof THREE.MeshStandardMaterial) {
-              if (material.map) {
-                material.map.colorSpace = THREE.SRGBColorSpace;
-              }
-              if (material.emissiveMap) {
-                material.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-              }
-            }
-          });
+  if (material instanceof THREE.MeshStandardMaterial) {
+    // leaves, wood and tiles are not metal
+    if (material.metalness === 1 && !material.metalnessMap) {
+      material.metalness = 0;
+    }
+
+    // these two leaf materials are darkened twice (dark texture × dark tint)
+    if (material.name === "BUXX" || material.name === "*3") {
+      material.color.set(0xffffff);
+    }
+
+    if (material.map) material.map.colorSpace = THREE.SRGBColorSpace;
+    if (material.emissiveMap) material.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  }
+});
         });
 
         scene.add(model);
@@ -642,13 +670,18 @@ export default function Project1() {
       const disposedTextures = new Set<THREE.Texture>();
 
       scene.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        if (!mesh.isMesh) return;
+  const mesh = object as THREE.Mesh;
+  if (!mesh.isMesh) return;
 
-        if (
-          mesh.geometry &&
-          !disposedGeometries.has(mesh.geometry)
-        ) {
+  // add these three lines here
+  if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+    (mesh as THREE.InstancedMesh).dispose();
+  }
+
+  if (
+    mesh.geometry &&
+    !disposedGeometries.has(mesh.geometry)
+  ) {
           disposedGeometries.add(mesh.geometry);
           mesh.geometry.dispose();
         }
@@ -708,7 +741,7 @@ export default function Project1() {
           --glass-blur: 24px;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+- { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -1021,7 +1054,6 @@ export default function Project1() {
         @media (max-width: 1024px) {
           .ui-layer { padding: 112px 0 120px 0; }
           .header-left { margin-left: 30px; }
-          .view-panel { margin-right: 30px; }
           .project-title { font-size: 2.2rem; }
         }
 
@@ -1034,18 +1066,36 @@ export default function Project1() {
 
           .view-panel {
             bottom: max(14px, env(safe-area-inset-bottom));
-            padding: 7px;
-            max-width: calc(100vw - 20px);
+            width: calc(100vw - 24px);
+            max-width: 420px;
+            padding: 6px;
+            border-radius: 26px;
+            overflow: hidden;
           }
-          .view-panel-list { gap: 5px; }
+          .view-panel-list {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            width: 100%;
+            gap: 4px;
+          }
           .view-circle-btn {
-            min-height: 42px;
-            min-width: 42px;
-            padding: 0 12px;
-            gap: 6px;
-            font-size: 0.76rem;
+            flex-direction: column;
+            min-height: 52px;
+            min-width: 0;
+            padding: 7px 4px;
+            gap: 4px;
+            border-radius: 20px;
+            font-size: 0.68rem;
+            line-height: 1.15;
+            white-space: normal;
+            text-align: center;
           }
-          .view-circle-btn svg { width: 16px; height: 16px; }
+          .view-circle-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+          .view-circle-btn svg { width: 17px; height: 17px; }
 
           .mobile-info-btn {
             position: static;
@@ -1162,6 +1212,17 @@ export default function Project1() {
                     aria-label={ANGLE_LABELS[mode]}
                   >
                     <span className="view-circle-icon">
+                      {mode === "elevation" && (
+                        <svg viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M4 20h16M6 20V7l6-3 6 3v13M10 11h4M10 15h4"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      )}
                       {mode === "front" && (
                         <svg viewBox="0 0 24 24" fill="none">
                           <circle cx="12" cy="12" r="3" fill="currentColor" />

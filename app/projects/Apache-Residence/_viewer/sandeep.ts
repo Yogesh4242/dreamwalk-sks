@@ -377,7 +377,7 @@ export const sandeepProject: Project3DConfig = {
     // old model rn
     "bed-floor": {
       label: "Bed Floor",
-      model: "/models/new/Hallway-(Bed-floor)-First-floor-compressed.glb",
+      model: "/models/glitch-fixed/bed floor gg.glb",
       cameras: {
         starting: {
           position: [0.16, 3.17, -2.61],
@@ -456,7 +456,7 @@ export const sandeepProject: Project3DConfig = {
     // old model rn
     "full-bedroom": {
       label: "Master Bedroom",
-      model: "/models/new/Master-Bedroom-First-floor-compressed.glb",
+      model: "/models/glitch-fixed/bed full.glb",
       cameras: {
         starting: {
           position: [2.22, 1.07, 4.79],
